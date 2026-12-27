@@ -1,0 +1,6 @@
+{
+  "name": "LDP STORE",
+  "description": "Cửa hàng ứng dụng và trò chơi Android mang phong cách kính lỏng trong suốt Clear Liquid Glass",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

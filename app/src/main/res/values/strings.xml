@@ -1,0 +1,109 @@
+<resources>
+    <string name="app_name">LDP STORE</string>
+    <string name="cd_search">Tìm kiếm ứng dụng</string>
+    <string name="cd_clear_search">Xóa từ khóa tìm kiếm</string>
+    <string name="cd_filter">Bộ lọc tìm kiếm</string>
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_ldp_logo">Biểu tượng LDP STORE</string>
+    <string name="cd_close">Đóng</string>
+    <string name="cd_app_icon">Biểu tượng ứng dụng %1$s</string>
+    <string name="cd_screenshot">Ảnh chụp màn hình %1$d của %2$s</string>
+    <string name="cd_rate_star">Đánh giá %1$d sao</string>
+    <string name="cd_pause">Tạm dừng tải</string>
+    <string name="cd_resume">Tiếp tục tải</string>
+    <string name="cd_cancel">Hủy tải</string>
+    <string name="cd_delete_history">Xóa mục lịch sử %1$s</string>
+
+    <string name="nav_discover">Khám phá</string>
+    <string name="nav_categories">Danh mục</string>
+    <string name="nav_library">Thư viện</string>
+    <string name="nav_profile">Cá nhân</string>
+
+    <string name="search_placeholder">Tìm ứng dụng, trò chơi…</string>
+    <string name="search_recent">Tìm kiếm gần đây</string>
+    <string name="search_clear_all">Xóa tất cả</string>
+    <string name="search_no_results">Không tìm thấy kết quả phù hợp</string>
+    <string name="search_no_results_hint">Thử từ khóa khác hoặc thay đổi bộ lọc đánh giá</string>
+    <string name="filter_title">Bộ lọc &amp; Sắp xếp</string>
+    <string name="filter_rating">Điểm đánh giá</string>
+    <string name="filter_rating_all">Tất cả</string>
+    <string name="filter_rating_4plus">Từ 4.0 sao trở lên</string>
+    <string name="filter_rating_45plus">Từ 4.5 sao trở lên</string>
+    <string name="filter_sort">Sắp xếp theo</string>
+    <string name="sort_popular">Phổ biến</string>
+    <string name="sort_newest">Mới nhất</string>
+    <string name="sort_rating">Đánh giá cao</string>
+    <string name="filter_apply">Áp dụng bộ lọc</string>
+    <string name="filter_reset">Đặt lại</string>
+
+    <string name="section_recommended">Gợi ý cho bạn</string>
+    <string name="section_trending">Ứng dụng thịnh hành</string>
+    <string name="section_recently_updated">Mới cập nhật</string>
+    <string name="section_featured_games">Trò chơi nổi bật</string>
+    <string name="see_all">Xem tất cả</string>
+
+    <string name="tab_apps">Ứng dụng</string>
+    <string name="tab_games">Trò chơi</string>
+    <string name="category_all">Tất cả</string>
+
+    <string name="library_downloading">Đang tải xuống</string>
+    <string name="library_updates">Bản cập nhật sẵn có</string>
+    <string name="library_installed">Đã cài đặt</string>
+    <string name="library_update_all">Cập nhật tất cả</string>
+    <string name="library_empty_title">Thư viện đang trống</string>
+    <string name="library_empty_hint">Khám phá và cài đặt các ứng dụng yêu thích để quản lý tại đây.</string>
+    <string name="library_explore_btn">Khám phá ngay</string>
+
+    <string name="action_install">Cài đặt</string>
+    <string name="action_open">Mở</string>
+    <string name="action_uninstall">Gỡ cài đặt</string>
+    <string name="action_update">Cập nhật</string>
+    <string name="action_installing">Đang cài đặt…</string>
+    <string name="action_paused">Đã tạm dừng</string>
+    <string name="action_resume">Tiếp tục</string>
+    <string name="action_pause">Tạm dừng</string>
+    <string name="action_cancel">Hủy</string>
+
+    <string name="detail_downloads">Lượt tải</string>
+    <string name="detail_size">Dung lượng</string>
+    <string name="detail_rating">Đánh giá</string>
+    <string name="detail_version">Phiên bản</string>
+    <string name="detail_screenshots">Xem trước giao diện</string>
+    <string name="detail_about">Giới thiệu ứng dụng</string>
+    <string name="detail_whats_new">Có gì mới</string>
+    <string name="detail_reviews">Nhận xét &amp; Đánh giá</string>
+    <string name="detail_write_review">Viết đánh giá</string>
+    <string name="detail_review_placeholder">Chia sẻ trải nghiệm của bạn về ứng dụng này…</string>
+    <string name="detail_review_name_placeholder">Tên hiển thị của bạn (tùy chọn)</string>
+    <string name="detail_submit_review">Gửi đánh giá</string>
+    <string name="detail_no_reviews">Chưa có đánh giá nào. Hãy là người đầu tiên nhận xét!</string>
+
+    <string name="profile_title">Cá nhân</string>
+    <string name="profile_member">Thành viên LDP Plus</string>
+    <string name="profile_member_sub">Trải nghiệm không giới hạn</string>
+    <string name="profile_section_appearance">Giao diện &amp; Hiệu ứng</string>
+    <string name="profile_dark_mode">Chế độ tối (Kính khói xanh đen)</string>
+    <string name="profile_dark_mode_sub">Tự động chuyển đổi nền kính lỏng</string>
+    <string name="profile_reduce_blur">Giảm hiệu ứng mờ (Chế độ mượt)</string>
+    <string name="profile_reduce_blur_sub">Tối ưu tốc độ khung hình cho máy cấu hình vừa</string>
+    <string name="profile_section_updates">Quản lý &amp; Dữ liệu</string>
+    <string name="profile_auto_update">Tự động cập nhật ứng dụng</string>
+    <string name="profile_auto_update_sub">Luôn cập nhật phiên bản mới nhất khi có Wi-Fi</string>
+    <string name="profile_clear_history">Xóa lịch sử tìm kiếm</string>
+    <string name="profile_clear_history_sub">Đã lưu %1$d từ khóa tìm kiếm</string>
+    <string name="profile_clear_history_done">Đã xóa toàn bộ lịch sử tìm kiếm</string>
+    <string name="profile_section_about">Thông tin LDP STORE</string>
+    <string name="profile_version">Phiên bản</string>
+    <string name="profile_version_val">2.4.0 (Liquid Glass)</string>
+    <string name="profile_installed_count">Ứng dụng đã cài</string>
+    <string name="profile_reviews_count">Đánh giá đã gửi</string>
+
+    <string name="dialog_uninstall_title">Gỡ cài đặt %1$s?</string>
+    <string name="dialog_uninstall_body">Ứng dụng và dữ liệu mô phỏng trong thư viện sẽ được gỡ bỏ. Bạn luôn có thể cài lại bất cứ lúc nào.</string>
+    <string name="dialog_confirm_uninstall">Gỡ cài đặt</string>
+    <string name="dialog_keep">Giữ lại</string>
+    <string name="dialog_launch_toast">Đang mở %1$s (bản mô phỏng trên LDP STORE)</string>
+    <string name="dialog_clear_history_title">Xóa lịch sử tìm kiếm?</string>
+    <string name="dialog_clear_history_body">Tất cả các từ khóa tìm kiếm đã lưu cục bộ sẽ bị xóa.</string>
+    <string name="dialog_confirm">Xác nhận</string>
+</resources>
