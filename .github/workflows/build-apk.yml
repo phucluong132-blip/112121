@@ -1,0 +1,146 @@
+name: Build LDP STORE Debug APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Thiết lập Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Thiết lập Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Xác định thư mục gốc Gradle và chuẩn bị môi trường SDK
+        id: env_setup
+        shell: bash
+        run: |
+          SETTINGS_FILE=$(find . -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -type f | sort | head -n 1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Không tìm thấy settings.gradle(.kts) trong repository."
+            exit 1
+          fi
+          PROJECT_ROOT=$(dirname "$SETTINGS_FILE")
+          ABS_PROJECT_ROOT=$(cd "$PROJECT_ROOT" && pwd)
+          echo "project_root=$ABS_PROJECT_ROOT" >> "$GITHUB_OUTPUT"
+          echo "Thư mục gốc Gradle: $ABS_PROJECT_ROOT"
+
+          if [ -f "$ABS_PROJECT_ROOT/gradlew" ]; then
+            chmod +x "$ABS_PROJECT_ROOT/gradlew"
+          fi
+
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -z "$SDK_DIR" ]; then
+            echo "Không tìm thấy biến môi trường ANDROID_HOME hoặc ANDROID_SDK_ROOT."
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_DIR" > "$ABS_PROJECT_ROOT/local.properties"
+          echo "Đã tạo local.properties với sdk.dir=$SDK_DIR"
+
+          SDKMANAGER=""
+          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          elif command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER=$(command -v sdkmanager)
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Khôi phục debug.keystore cho signingConfig debugConfig
+        shell: bash
+        run: |
+          PROJECT_ROOT="${{ steps.env_setup.outputs.project_root }}"
+          if [ ! -f "$PROJECT_ROOT/debug.keystore" ]; then
+            if [ -f "$PROJECT_ROOT/debug.keystore.base64" ]; then
+              base64 -d "$PROJECT_ROOT/debug.keystore.base64" > "$PROJECT_ROOT/debug.keystore"
+              echo "Đã khôi phục debug.keystore từ debug.keystore.base64"
+            else
+              keytool -genkeypair -v \
+                -keystore "$PROJECT_ROOT/debug.keystore" \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              echo "Đã tạo debug.keystore dự phòng cho bản build debug"
+            fi
+          fi
+
+      - name: Build Debug APK
+        shell: bash
+        working-directory: ${{ steps.env_setup.outputs.project_root }}
+        run: |
+          if [ -f "./gradlew" ]; then
+            ./gradlew assembleDebug --stacktrace --no-daemon
+          else
+            echo "Không tìm thấy ./gradlew, chuyển sang dùng gradle hệ thống."
+            gradle assembleDebug --stacktrace --no-daemon
+          fi
+
+      - name: Gom file APK sang dist/LDP-STORE-debug.apk
+        shell: bash
+        run: |
+          PROJECT_ROOT="${{ steps.env_setup.outputs.project_root }}"
+          APK_PATH=$(find "$PROJECT_ROOT" -path "*/build/outputs/apk/debug/*.apk" -type f | sort | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "Không tìm thấy file APK trong */build/outputs/apk/debug/."
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$APK_PATH" "$GITHUB_WORKSPACE/dist/LDP-STORE-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/dist/LDP-STORE-debug.apk"
+
+      - name: Upload Artifact APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LDP-STORE-debug-apk
+          path: dist/LDP-STORE-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Xác định tag GitHub Release
+        id: release_meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="debug-b${{ github.run_number }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=LDP STORE ($TAG)" >> "$GITHUB_OUTPUT"
+
+      - name: Tạo GitHub Release và đính kèm APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: ${{ steps.release_meta.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          make_latest: "true"
+          files: dist/LDP-STORE-debug.apk
+          body: |
+            Bản build Debug APK tự động của **LDP STORE** (lần chạy #${{ github.run_number }}).
+            - Tệp cài đặt: `LDP-STORE-debug.apk`
+            - Nhánh / Tag: `${{ github.ref_name }}`
+            - Commit: `${{ github.sha }}`

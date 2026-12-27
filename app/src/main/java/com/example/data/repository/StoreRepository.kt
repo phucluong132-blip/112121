@@ -219,13 +219,21 @@ class StoreRepository(
 
                 val pkg = obj.optString("packageName", "").trim()
                 val rawId = obj.optString("id", "").trim()
-                val typeEnum = runCatching { AppType.valueOf(obj.optString("type", "APP").uppercase()) }
-                    .getOrDefault(AppType.APP)
-                val categoryEnum = runCatching { AppCategory.valueOf(obj.optString("category", "UTILITIES").uppercase()) }
-                    .getOrDefault(if (typeEnum == AppType.GAME) AppCategory.ACTION else AppCategory.UTILITIES)
-                val shotsArray = obj.optJSONArray("screenshotUris") ?: JSONArray()
-                val versionName = obj.optString("version", "1.0.0").trim().ifBlank { "1.0.0" }
+                val typeEnum = resolveAppType(obj.optString("type", "APP"))
+                val categoryEnum = resolveAppCategory(obj.optString("category", ""), typeEnum)
+                val shotsArray = obj.optJSONArray("screenshotUris")
+                    ?: obj.optJSONArray("screenshots")
+                    ?: JSONArray()
+                val versionName = obj.optFirstNonBlank("version", "versionName").ifBlank { "1.0.0" }
                 val versionCode = obj.optInt("versionCode", 1).coerceAtLeast(1)
+                val parsedSizeMb = parseSizeMb(obj)
+                val downloadUrl = obj.optFirstNonBlank("downloadUrl", "apkUrl")
+                val iconUri = obj.optFirstNonBlank("iconUri", "iconUrl")
+                val isFeatured = when {
+                    obj.has("isFeaturedBanner") -> obj.optBoolean("isFeaturedBanner", false)
+                    obj.has("isFeatured") -> obj.optBoolean("isFeatured", false)
+                    else -> null
+                }
 
                 val matchedExisting = when {
                     pkg.isNotBlank() -> existingByPackage[pkg.lowercase()]
@@ -248,13 +256,13 @@ class StoreRepository(
                         packageName = pkg.ifBlank { matchedExisting.packageName },
                         version = versionName,
                         versionCode = versionCode,
-                        sizeMb = obj.optDouble("sizeMb", matchedExisting.sizeMb.toDouble()).toFloat().coerceAtLeast(0f),
+                        sizeMb = parsedSizeMb ?: matchedExisting.sizeMb,
                         description = obj.optString("description", matchedExisting.description).trim(),
                         whatsNew = obj.optString("whatsNew", matchedExisting.whatsNew).trim(),
-                        downloadUrl = obj.optString("downloadUrl", matchedExisting.downloadUrl).trim(),
-                        iconUri = obj.optString("iconUri", matchedExisting.iconUri).trim(),
+                        downloadUrl = downloadUrl.ifBlank { matchedExisting.downloadUrl },
+                        iconUri = iconUri.ifBlank { matchedExisting.iconUri },
                         screenshotUrisJson = if (shotsArray.length() > 0) shotsArray.toString() else matchedExisting.screenshotUrisJson,
-                        isFeaturedBanner = obj.optBoolean("isFeaturedBanner", matchedExisting.isFeaturedBanner),
+                        isFeaturedBanner = isFeatured ?: matchedExisting.isFeaturedBanner,
                         accentColorIndex = obj.optInt("accentColorIndex", matchedExisting.accentColorIndex),
                         updatedAt = now + i
                     )
@@ -280,13 +288,13 @@ class StoreRepository(
                         packageName = pkg,
                         version = versionName,
                         versionCode = versionCode,
-                        sizeMb = obj.optDouble("sizeMb", 0.0).toFloat().coerceAtLeast(0f),
+                        sizeMb = parsedSizeMb ?: 0f,
                         description = obj.optString("description", "").trim(),
                         whatsNew = obj.optString("whatsNew", "").trim(),
-                        downloadUrl = obj.optString("downloadUrl", "").trim(),
-                        iconUri = obj.optString("iconUri", "").trim(),
+                        downloadUrl = downloadUrl,
+                        iconUri = iconUri,
                         screenshotUrisJson = shotsArray.toString(),
-                        isFeaturedBanner = obj.optBoolean("isFeaturedBanner", false),
+                        isFeaturedBanner = isFeatured ?: false,
                         accentColorIndex = obj.optInt("accentColorIndex", i % 6),
                         source = source,
                         createdAt = now + i,
@@ -377,4 +385,54 @@ class StoreRepository(
             updatedAt = updatedAt
         )
     }
+
+    private fun JSONObject.optFirstNonBlank(vararg keys: String): String {
+        for (key in keys) {
+            if (has(key) && !isNull(key)) {
+                val value = optString(key, "").trim()
+                if (value.isNotEmpty()) return value
+            }
+        }
+        return ""
+    }
+
+    private fun resolveAppType(raw: String): AppType {
+        val cleaned = raw.trim()
+        if (cleaned.equals("Trò chơi", ignoreCase = true) || cleaned.equals("GAME", ignoreCase = true)) {
+            return AppType.GAME
+        }
+        return runCatching { AppType.valueOf(cleaned.uppercase(Locale.ROOT)) }
+            .getOrDefault(AppType.APP)
+    }
+
+    private fun resolveAppCategory(raw: String, type: AppType): AppCategory {
+        val cleaned = raw.trim()
+        if (cleaned.isNotEmpty()) {
+            AppCategory.entries.firstOrNull {
+                it.name.equals(cleaned, ignoreCase = true) ||
+                    it.labelVi.equals(cleaned, ignoreCase = true)
+            }?.let { return it }
+        }
+        return if (type == AppType.GAME) AppCategory.ACTION else AppCategory.UTILITIES
+    }
+
+    private fun parseSizeMb(obj: JSONObject): Float? {
+        if (obj.has("sizeMb") && !obj.isNull("sizeMb")) {
+            val numeric = obj.optDouble("sizeMb", Double.NaN)
+            if (!numeric.isNaN() && numeric >= 0.0) return numeric.toFloat()
+        }
+        if (obj.has("size") && !obj.isNull("size")) {
+            val raw = obj.optString("size", "").trim().uppercase(Locale.ROOT).replace(',', '.')
+            val match = Regex("""(\d+(?:\.\d+)?)\s*(GB|MB|KB|B)?""").find(raw) ?: return null
+            val number = match.groupValues[1].toFloatOrNull() ?: return null
+            return when (match.groupValues[2]) {
+                "GB" -> number * 1024f
+                "KB" -> number / 1024f
+                "B" -> number / (1024f * 1024f)
+                else -> number
+            }.coerceAtLeast(0f)
+        }
+        return null
+    }
 }
+
