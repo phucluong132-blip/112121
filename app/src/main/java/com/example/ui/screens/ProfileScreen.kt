@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
@@ -45,6 +46,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +62,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.StoreConfig
 import com.example.data.model.RemoteSyncStatus
 import com.example.ui.components.LdpLogoMark
 import com.example.ui.components.LiquidGlassCard
@@ -90,12 +94,22 @@ fun ProfileScreen(
     onOpenManageApps: () -> Unit,
     onExportJsonClick: () -> Unit,
     onImportJsonClick: () -> Unit,
+    onRequestAdminPin: () -> Unit,
+    onLockAdmin: () -> Unit,
     onRequestClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalLiquidGlassTokens.current
     val prefs = uiState.preferences
-    var feedUrlInput by remember(prefs.remoteFeedUrl) { mutableStateOf(prefs.remoteFeedUrl) }
+    val isAdmin = StoreConfig.ENABLE_ADMIN_MODE && uiState.isAdminUnlocked
+    var feedUrlInput by remember(prefs.remoteFeedUrl, isAdmin) {
+        mutableStateOf(
+            if (isAdmin) prefs.remoteFeedUrl.ifBlank { StoreConfig.DEFAULT_STORE_FEED_URL }
+            else StoreConfig.DEFAULT_STORE_FEED_URL
+        )
+    }
+    var versionTapCount by remember { mutableIntStateOf(0) }
+    var lastTapTimeMs by remember { mutableLongStateOf(0L) }
 
     LazyColumn(
         state = listState,
@@ -153,40 +167,42 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Chủ kho LDP STORE",
+                                text = if (isAdmin) "Quản trị viên LDP STORE" else "Thành viên LDP STORE",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = tokens.inkPrimary
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Quản trị kho ứng dụng cá nhân",
+                                text = if (isAdmin) "Đang mở quyền chỉnh sửa kho" else "Kho ứng dụng chính thức",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = tokens.inkSecondary
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(tokens.accentTeal.copy(alpha = 0.18f))
-                                .border(1.dp, tokens.accentTeal.copy(alpha = 0.55f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = tokens.accentTeal,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "ADMIN",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = SpaceGroteskFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = tokens.accentTeal
-                                )
+                        if (isAdmin) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(tokens.accentTeal.copy(alpha = 0.18f))
+                                    .border(1.dp, tokens.accentTeal.copy(alpha = 0.55f), CircleShape)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = tokens.accentTeal,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "ADMIN",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = SpaceGroteskFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = tokens.accentTeal
+                                    )
+                                }
                             }
                         }
                     }
@@ -241,15 +257,17 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "URL kho ứng dụng (JSON)",
+                                text = if (isAdmin) "URL kho ứng dụng (JSON)" else "Nguồn dữ liệu chính thức",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = tokens.inkPrimary
                             )
-                            val lastSyncLabel = remember(prefs.lastSyncTime) {
-                                if (prefs.lastSyncTime > 0L) {
-                                    "Lần cuối: " + SimpleDateFormat("HH:mm dd/MM", Locale("vi", "VN")).format(Date(prefs.lastSyncTime))
-                                } else {
-                                    "Ví dụ link GitHub Raw apps.json"
+                            val lastSyncLabel = remember(prefs.lastSyncTime, uiState.officialFeedConfigured, isAdmin) {
+                                when {
+                                    prefs.lastSyncTime > 0L ->
+                                        "Lần cuối: " + SimpleDateFormat("HH:mm dd/MM", Locale("vi", "VN")).format(Date(prefs.lastSyncTime))
+                                    isAdmin -> "Ví dụ link GitHub Raw store.json"
+                                    uiState.officialFeedConfigured -> "Đồng bộ trực tiếp từ GitHub của chủ cửa hàng"
+                                    else -> "Đang chờ chủ cửa hàng cập nhật nguồn dữ liệu"
                                 }
                             }
                             Text(
@@ -260,26 +278,34 @@ fun ProfileScreen(
                         }
                     }
 
-                    OutlinedTextField(
-                        value = feedUrlInput,
-                        onValueChange = {
-                            feedUrlInput = it
-                            onSaveRemoteFeedUrl(it)
-                        },
-                        placeholder = { Text("https://raw.githubusercontent.com/.../apps.json") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = tokens.accentTeal,
-                            unfocusedBorderColor = tokens.glassBorderStart,
-                            focusedTextColor = tokens.inkPrimary,
-                            unfocusedTextColor = tokens.inkPrimary,
-                            cursorColor = tokens.accentTeal
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("remote_feed_url_input")
-                    )
+                    if (isAdmin) {
+                        OutlinedTextField(
+                            value = feedUrlInput,
+                            onValueChange = {
+                                feedUrlInput = it
+                                onSaveRemoteFeedUrl(it)
+                            },
+                            placeholder = { Text("https://raw.githubusercontent.com/.../store.json") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = tokens.accentTeal,
+                                unfocusedBorderColor = tokens.glassBorderStart,
+                                focusedTextColor = tokens.inkPrimary,
+                                unfocusedTextColor = tokens.inkPrimary,
+                                cursorColor = tokens.accentTeal
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("remote_feed_url_input")
+                        )
+                    } else if (!uiState.officialFeedConfigured) {
+                        Text(
+                            text = "Kho ứng dụng đang được cập nhật. Nhấn Kiểm tra cập nhật ngay hoặc kéo làm mới sau khi chủ cửa hàng xuất bản danh sách.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.inkSecondary
+                        )
+                    }
 
                     when (val st = uiState.syncStatus) {
                         is RemoteSyncStatus.Syncing -> {
@@ -350,43 +376,54 @@ fun ProfileScreen(
             }
         }
 
-        // Kho ứng dụng & Sao lưu JSON
-        item {
-            Text(
-                text = "Quản lý kho ứng dụng",
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.inkSecondary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            LiquidGlassCard(shape = RoundedCornerShape(24.dp)) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingActionRow(
-                        icon = Icons.Rounded.Inventory2,
-                        iconTint = tokens.accentTeal,
-                        title = "Quản lý kho ứng dụng",
-                        subtitle = "Thêm, sửa, xóa hoặc phát hành bản mới (${uiState.apps.size} app)",
-                        onClick = onOpenManageApps,
-                        testTag = "manage_apps_row"
-                    )
-                    HorizontalDivider(color = tokens.dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
-                    SettingActionRow(
-                        icon = Icons.Rounded.FileDownload,
-                        iconTint = SapphireBright,
-                        title = "Xuất danh sách JSON",
-                        subtitle = "Sao lưu toàn bộ ứng dụng ra tệp JSON",
-                        onClick = onExportJsonClick,
-                        testTag = "export_json_row"
-                    )
-                    HorizontalDivider(color = tokens.dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
-                    SettingActionRow(
-                        icon = Icons.Rounded.FileUpload,
-                        iconTint = VioletSoft,
-                        title = "Nhập danh sách JSON",
-                        subtitle = "Nạp hàng loạt ứng dụng từ tệp JSON sao lưu",
-                        onClick = onImportJsonClick,
-                        testTag = "import_json_row"
-                    )
+        // Kho ứng dụng & Sao lưu JSON (Chỉ hiển thị khi đã mở khóa Admin)
+        if (isAdmin) {
+            item {
+                Text(
+                    text = "Quản trị kho ứng dụng",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.inkSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LiquidGlassCard(shape = RoundedCornerShape(24.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingActionRow(
+                            icon = Icons.Rounded.Inventory2,
+                            iconTint = tokens.accentTeal,
+                            title = "Quản lý kho ứng dụng",
+                            subtitle = "Thêm, sửa, xóa hoặc phát hành bản mới (${uiState.apps.size} app)",
+                            onClick = onOpenManageApps,
+                            testTag = "manage_apps_row"
+                        )
+                        HorizontalDivider(color = tokens.dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingActionRow(
+                            icon = Icons.Rounded.FileDownload,
+                            iconTint = SapphireBright,
+                            title = "Xuất danh sách JSON",
+                            subtitle = "Sao lưu hoặc dán vào store.json trên GitHub",
+                            onClick = onExportJsonClick,
+                            testTag = "export_json_row"
+                        )
+                        HorizontalDivider(color = tokens.dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingActionRow(
+                            icon = Icons.Rounded.FileUpload,
+                            iconTint = VioletSoft,
+                            title = "Nhập danh sách JSON",
+                            subtitle = "Nạp hàng loạt ứng dụng từ tệp JSON sao lưu",
+                            onClick = onImportJsonClick,
+                            testTag = "import_json_row"
+                        )
+                        HorizontalDivider(color = tokens.dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingActionRow(
+                            icon = Icons.Rounded.Lock,
+                            iconTint = CoralDanger,
+                            title = "Khóa quyền Admin",
+                            subtitle = "Quay về chế độ chỉ xem an toàn ngay lập tức",
+                            onClick = onLockAdmin,
+                            testTag = "lock_admin_row"
+                        )
+                    }
                 }
             }
         }
@@ -445,9 +482,24 @@ fun ProfileScreen(
                         testTag = "clear_search_history_row"
                     )
                     HorizontalDivider(color = tokens.dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
+                    val canTapForAdmin = StoreConfig.ENABLE_ADMIN_MODE && !isAdmin
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (canTapForAdmin) {
+                                    Modifier.clickable {
+                                        val now = System.currentTimeMillis()
+                                        versionTapCount = if (now - lastTapTimeMs <= 2500L) versionTapCount + 1 else 1
+                                        lastTapTimeMs = now
+                                        if (versionTapCount >= StoreConfig.ADMIN_TAP_COUNT_TO_UNLOCK) {
+                                            versionTapCount = 0
+                                            onRequestAdminPin()
+                                        }
+                                    }
+                                } else Modifier
+                            )
+                            .testTag("profile_version_row")
                             .padding(horizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -462,7 +514,7 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = stringResource(R.string.profile_version),
+                                    text = "Phiên bản LDP STORE",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = tokens.inkPrimary
                                 )

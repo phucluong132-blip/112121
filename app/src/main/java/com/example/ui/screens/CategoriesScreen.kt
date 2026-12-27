@@ -58,6 +58,7 @@ fun CategoriesScreen(
     topPadding: PaddingValues,
     onSelectType: (AppType) -> Unit,
     onSelectCategory: (AppCategory?) -> Unit,
+    onRefresh: () -> Unit,
     onAddFirstAppClick: () -> Unit,
     onAppClick: (StoreApp) -> Unit,
     onInstallClick: (StoreApp) -> Unit,
@@ -154,19 +155,35 @@ fun CategoriesScreen(
                 label = "category_list_transition"
             ) { (selection, apps) ->
                 if (apps.isEmpty()) {
-                    LiquidGlassEmptyState(
-                        icon = Icons.Rounded.Apps,
-                        title = if (uiState.apps.isEmpty()) {
-                            "Chưa có ${selection.first.labelVi.lowercase()} nào"
-                        } else {
-                            "Không có mục trong danh mục này"
-                        },
-                        subtitle = "Thêm ứng dụng hoặc trò chơi của riêng bạn để phân loại theo ${selection.second?.labelVi ?: selection.first.labelVi}.",
-                        actionLabel = "Thêm ứng dụng đầu tiên",
-                        onActionClick = onAddFirstAppClick,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        actionTestTag = "categories_add_first_app"
-                    )
+                    if (uiState.isAdminUnlocked) {
+                        LiquidGlassEmptyState(
+                            icon = Icons.Rounded.Apps,
+                            title = if (uiState.apps.isEmpty()) {
+                                "Chưa có ${selection.first.labelVi.lowercase()} nào"
+                            } else {
+                                "Không có mục trong danh mục này"
+                            },
+                            subtitle = "Thêm ứng dụng hoặc trò chơi của riêng bạn để phân loại theo ${selection.second?.labelVi ?: selection.first.labelVi}.",
+                            actionLabel = "Thêm ứng dụng đầu tiên",
+                            onActionClick = onAddFirstAppClick,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            actionTestTag = "categories_add_first_app"
+                        )
+                    } else {
+                        LiquidGlassEmptyState(
+                            icon = Icons.Rounded.Apps,
+                            title = if (uiState.apps.isEmpty()) {
+                                "Chưa có ${selection.first.labelVi.lowercase()} nào"
+                            } else {
+                                "Không có mục trong danh mục này"
+                            },
+                            subtitle = "Kho ứng dụng đang được cập nhật. Nhấn Làm mới để tải danh sách mới nhất.",
+                            actionLabel = "Làm mới",
+                            onActionClick = onRefresh,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            actionTestTag = "categories_refresh_empty"
+                        )
+                    }
                 } else {
                     Column(
                         modifier = Modifier

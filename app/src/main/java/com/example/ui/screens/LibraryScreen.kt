@@ -162,14 +162,21 @@ fun LibraryScreen(
                                 LiquidGlassEmptyState(
                                     icon = Icons.Rounded.DownloadForOffline,
                                     title = "Không có lượt tải đang chạy",
-                                    subtitle = if (uiState.apps.isEmpty()) {
-                                        "Thêm ứng dụng đầu tiên có gắn liên kết APK để tải xuống trực tiếp."
-                                    } else {
-                                        "Chọn một ứng dụng có gắn liên kết APK để theo dõi tiến độ tải tại đây."
+                                    subtitle = when {
+                                        uiState.apps.isEmpty() && !uiState.isAdminUnlocked ->
+                                            "Kho ứng dụng đang được cập nhật. Nhấn Làm mới để tải danh sách mới nhất."
+                                        uiState.apps.isEmpty() ->
+                                            "Thêm ứng dụng đầu tiên có gắn liên kết APK để tải xuống trực tiếp."
+                                        else ->
+                                            "Chọn một ứng dụng có gắn liên kết APK để theo dõi tiến độ tải tại đây."
                                     },
-                                    actionLabel = if (uiState.apps.isEmpty()) "Thêm ứng dụng đầu tiên" else null,
-                                    onActionClick = if (uiState.apps.isEmpty()) onAddFirstAppClick else null,
-                                    actionTestTag = "lib_add_first_app"
+                                    actionLabel = if (uiState.apps.isEmpty()) {
+                                        if (uiState.isAdminUnlocked) "Thêm ứng dụng đầu tiên" else "Làm mới"
+                                    } else null,
+                                    onActionClick = if (uiState.apps.isEmpty()) {
+                                        if (uiState.isAdminUnlocked) onAddFirstAppClick else onRefresh
+                                    } else null,
+                                    actionTestTag = if (uiState.isAdminUnlocked) "lib_add_first_app" else "lib_refresh_empty"
                                 )
                             } else {
                                 active.forEach { app ->
@@ -190,13 +197,20 @@ fun LibraryScreen(
                                 LiquidGlassEmptyState(
                                     icon = Icons.Rounded.DownloadForOffline,
                                     title = "Chưa có ứng dụng đã cài",
-                                    subtitle = if (uiState.apps.isEmpty()) {
-                                        "Kho LDP STORE hiện đang trống. Hãy thêm ứng dụng của riêng bạn ngay!"
-                                    } else {
-                                        "Các ứng dụng bạn tải xong hoặc đánh dấu đã cài sẽ xuất hiện ở đây."
+                                    subtitle = when {
+                                        uiState.apps.isEmpty() && !uiState.isAdminUnlocked ->
+                                            "Kho ứng dụng đang được cập nhật. Nhấn Làm mới để tải danh sách mới nhất."
+                                        uiState.apps.isEmpty() ->
+                                            "Kho LDP STORE hiện đang trống. Hãy thêm ứng dụng của riêng bạn ngay!"
+                                        else ->
+                                            "Các ứng dụng bạn tải xong hoặc đánh dấu đã cài sẽ xuất hiện ở đây."
                                     },
-                                    actionLabel = if (uiState.apps.isEmpty()) "Thêm ứng dụng đầu tiên" else null,
-                                    onActionClick = if (uiState.apps.isEmpty()) onAddFirstAppClick else null
+                                    actionLabel = if (uiState.apps.isEmpty()) {
+                                        if (uiState.isAdminUnlocked) "Thêm ứng dụng đầu tiên" else "Làm mới"
+                                    } else null,
+                                    onActionClick = if (uiState.apps.isEmpty()) {
+                                        if (uiState.isAdminUnlocked) onAddFirstAppClick else onRefresh
+                                    } else null
                                 )
                             } else {
                                 installedOnly.forEach { app ->
@@ -246,13 +260,20 @@ fun LibraryScreen(
                                 LiquidGlassEmptyState(
                                     icon = Icons.Rounded.SystemUpdate,
                                     title = "Tất cả đều mới nhất",
-                                    subtitle = if (uiState.apps.isEmpty()) {
-                                        "Thêm ứng dụng để quản lý và phát hành phiên bản cập nhật mới."
-                                    } else {
-                                        "Khi bạn cập nhật phiên bản mới cho một ứng dụng đã cài, thông báo sẽ hiện tại đây."
+                                    subtitle = when {
+                                        uiState.apps.isEmpty() && !uiState.isAdminUnlocked ->
+                                            "Kho ứng dụng đang được cập nhật. Nhấn Làm mới để tải danh sách mới nhất."
+                                        uiState.apps.isEmpty() ->
+                                            "Thêm ứng dụng để quản lý và phát hành phiên bản cập nhật mới."
+                                        else ->
+                                            "Khi có phiên bản mới cho ứng dụng đã cài, thông báo sẽ hiện tại đây."
                                     },
-                                    actionLabel = if (uiState.apps.isEmpty()) "Thêm ứng dụng đầu tiên" else null,
-                                    onActionClick = if (uiState.apps.isEmpty()) onAddFirstAppClick else null
+                                    actionLabel = if (uiState.apps.isEmpty()) {
+                                        if (uiState.isAdminUnlocked) "Thêm ứng dụng đầu tiên" else "Làm mới"
+                                    } else null,
+                                    onActionClick = if (uiState.apps.isEmpty()) {
+                                        if (uiState.isAdminUnlocked) onAddFirstAppClick else onRefresh
+                                    } else null
                                 )
                             } else {
                                 updates.forEach { app ->

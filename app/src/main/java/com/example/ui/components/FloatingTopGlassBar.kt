@@ -32,6 +32,7 @@ import com.example.ui.theme.LocalLiquidGlassTokens
 @Composable
 fun FloatingTopGlassBar(
     scrollFrostFraction: Float,
+    showAddButton: Boolean,
     onSearchClick: () -> Unit,
     onAddClick: () -> Unit,
     onLogoClick: () -> Unit,
@@ -102,24 +103,26 @@ fun FloatingTopGlassBar(
             }
         }
 
-        LiquidGlassSurface(
-            modifier = Modifier
-                .size(50.dp)
-                .testTag("top_add_app_button"),
-            shape = CircleShape,
-            frostBoost = scrollFrostFraction,
-            tintColor = tokens.accentTeal,
-            elevation = 12.dp,
-            blurRadius = 28f,
-            onClick = onAddClick
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "Thêm ứng dụng",
-                    tint = tokens.accentTeal,
-                    modifier = Modifier.size(24.dp)
-                )
+        if (showAddButton) {
+            LiquidGlassSurface(
+                modifier = Modifier
+                    .size(50.dp)
+                    .testTag("top_add_app_button"),
+                shape = CircleShape,
+                frostBoost = scrollFrostFraction,
+                tintColor = tokens.accentTeal,
+                elevation = 12.dp,
+                blurRadius = 28f,
+                onClick = onAddClick
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Thêm ứng dụng",
+                        tint = tokens.accentTeal,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     }

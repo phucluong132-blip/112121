@@ -120,15 +120,27 @@ fun DiscoverScreen(
 
         if (allApps.isEmpty()) {
             item {
-                LiquidGlassEmptyState(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = "Kho LDP STORE đang trống",
-                    subtitle = "Hãy thêm ứng dụng hoặc trò chơi của riêng bạn để hiển thị lên màn hình Khám phá, Banner nổi bật và quản lý phiên bản dễ dàng.",
-                    actionLabel = "Thêm ứng dụng đầu tiên",
-                    onActionClick = onAddFirstAppClick,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    actionTestTag = "discover_add_first_app"
-                )
+                if (uiState.isAdminUnlocked) {
+                    LiquidGlassEmptyState(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Kho LDP STORE đang trống",
+                        subtitle = "Hãy thêm ứng dụng hoặc trò chơi của riêng bạn để hiển thị lên màn hình Khám phá, Banner nổi bật và xuất JSON lên GitHub.",
+                        actionLabel = "Thêm ứng dụng đầu tiên",
+                        onActionClick = onAddFirstAppClick,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        actionTestTag = "discover_add_first_app"
+                    )
+                } else {
+                    LiquidGlassEmptyState(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Kho LDP STORE đang trống",
+                        subtitle = "Kho ứng dụng đang được cập nhật. Nhấn Làm mới để tải danh sách mới nhất.",
+                        actionLabel = "Làm mới",
+                        onActionClick = onRefresh,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        actionTestTag = "discover_refresh_empty"
+                    )
+                }
             }
         } else {
             if (featured.isNotEmpty()) {

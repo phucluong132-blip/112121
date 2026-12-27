@@ -70,6 +70,20 @@ class StoreRepository(
             dao.clearSearchHistory()
             prefs.markLegacyPurged()
         }
+        val vpnSeeded = prefs.isOfficialVpnSeededFlow.first()
+        if (!vpnSeeded) {
+            val officialVpn = com.example.StoreConfig.buildOfficialLdpVpn()
+            val existingApps = dao.observeAllApps().first()
+            val alreadyExists = existingApps.any {
+                it.id == officialVpn.id ||
+                    (it.packageName.isNotBlank() && it.packageName.equals(officialVpn.packageName, ignoreCase = true)) ||
+                    it.name.equals(officialVpn.name, ignoreCase = true)
+            }
+            if (!alreadyExists) {
+                dao.upsertApp(officialVpn.toEntity())
+            }
+            prefs.markOfficialVpnSeeded()
+        }
     }
 
     suspend fun saveApp(app: StoreApp) {
@@ -178,20 +192,29 @@ class StoreRepository(
     }
 
     suspend fun importAppsFromJson(rawJson: String): Result<Int> = withContext(Dispatchers.IO) {
-        mergeJsonApps(rawJson, source = "MANUAL").map { it.addedCount + it.updatedCount }
+        mergeJsonApps(rawJson, source = "MANUAL", pruneMissing = false)
+            .map { it.addedCount + it.updatedCount }
     }
 
     /**
-     * Merges remote JSON feed into Room DB without overwriting manual apps
-     * that have a different packageName.
+     * Merges remote JSON feed into Room DB.
+     * In read-only user mode ([pruneMissing] = true), keeps only apps from the owner's official feed.
+     * In admin mode ([pruneMissing] = false), preserves locally added apps with different packageNames.
      */
-    suspend fun syncRemoteFeedJson(rawJson: String): Result<SyncMergeSummary> = withContext(Dispatchers.IO) {
-        mergeJsonApps(rawJson, source = "REMOTE").onSuccess {
+    suspend fun syncRemoteFeedJson(
+        rawJson: String,
+        pruneMissing: Boolean = false
+    ): Result<SyncMergeSummary> = withContext(Dispatchers.IO) {
+        mergeJsonApps(rawJson, source = "REMOTE", pruneMissing = pruneMissing).onSuccess {
             prefs.setLastSyncTime(System.currentTimeMillis())
         }
     }
 
-    private suspend fun mergeJsonApps(rawJson: String, source: String): Result<SyncMergeSummary> =
+    private suspend fun mergeJsonApps(
+        rawJson: String,
+        source: String,
+        pruneMissing: Boolean
+    ): Result<SyncMergeSummary> =
         runCatching {
             val trimmed = rawJson.trim()
             val array = if (trimmed.startsWith("[")) {
@@ -209,6 +232,7 @@ class StoreRepository(
 
             val now = System.currentTimeMillis()
             val toUpsert = mutableListOf<StoreAppEntity>()
+            val keptIds = mutableSetOf<String>()
             var addedCount = 0
             var updatedCount = 0
 
@@ -238,16 +262,18 @@ class StoreRepository(
                 val matchedExisting = when {
                     pkg.isNotBlank() -> existingByPackage[pkg.lowercase()]
                     rawId.isNotBlank() -> existingById[rawId]
-                    else -> null
+                    else -> existingApps.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 }
 
                 if (matchedExisting != null) {
                     // Only merge into existing entry if package matches (or same ID for manual import)
                     val isDifferentManualPkg = source == "REMOTE" &&
+                        !pruneMissing &&
                         matchedExisting.source == "MANUAL" &&
                         !matchedExisting.packageName.equals(pkg, ignoreCase = true)
                     if (isDifferentManualPkg) continue
 
+                    keptIds += matchedExisting.id
                     val merged = matchedExisting.copy(
                         name = name,
                         developer = obj.optString("developer", matchedExisting.developer).trim(),
@@ -264,6 +290,7 @@ class StoreRepository(
                         screenshotUrisJson = if (shotsArray.length() > 0) shotsArray.toString() else matchedExisting.screenshotUrisJson,
                         isFeaturedBanner = isFeatured ?: matchedExisting.isFeaturedBanner,
                         accentColorIndex = obj.optInt("accentColorIndex", matchedExisting.accentColorIndex),
+                        source = if (pruneMissing) "REMOTE" else matchedExisting.source,
                         updatedAt = now + i
                     )
                     toUpsert += merged
@@ -279,6 +306,7 @@ class StoreRepository(
                         if (pkg.isNotBlank()) "pkg_${pkg.lowercase().replace(Regex("[^a-z0-9._-]"), "_")}"
                         else UUID.randomUUID().toString()
                     }
+                    keptIds += newId
                     toUpsert += StoreAppEntity(
                         id = newId,
                         name = name,
@@ -306,6 +334,12 @@ class StoreRepository(
 
             if (toUpsert.isNotEmpty()) {
                 dao.upsertApps(toUpsert)
+            }
+            if (pruneMissing) {
+                existingApps.filter { it.id !in keptIds }.forEach { stale ->
+                    dao.deleteAppById(stale.id)
+                    dao.deleteInstalledApp(stale.id)
+                }
             }
             SyncMergeSummary(
                 addedCount = addedCount,

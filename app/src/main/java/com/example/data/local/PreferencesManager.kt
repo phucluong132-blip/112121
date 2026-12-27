@@ -23,6 +23,7 @@ class PreferencesManager(private val context: Context) {
         val REMOTE_FEED_URL = stringPreferencesKey("remote_feed_url")
         val LAST_SYNC_TIME = longPreferencesKey("last_sync_time")
         val PURGED_LEGACY = booleanPreferencesKey("purged_v2_empty")
+        val OFFICIAL_LDP_VPN_SEEDED = booleanPreferencesKey("official_ldp_vpn_seeded")
     }
 
     val preferencesFlow: Flow<StorePreferences> = context.ldpDataStore.data.map { prefs ->
@@ -37,6 +38,10 @@ class PreferencesManager(private val context: Context) {
 
     val isLegacyPurgedFlow: Flow<Boolean> = context.ldpDataStore.data.map { prefs ->
         prefs[Keys.PURGED_LEGACY] ?: false
+    }
+
+    val isOfficialVpnSeededFlow: Flow<Boolean> = context.ldpDataStore.data.map { prefs ->
+        prefs[Keys.OFFICIAL_LDP_VPN_SEEDED] ?: false
     }
 
     suspend fun setDarkMode(enabled: Boolean) {
@@ -61,5 +66,9 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun markLegacyPurged() {
         context.ldpDataStore.edit { it[Keys.PURGED_LEGACY] = true }
+    }
+
+    suspend fun markOfficialVpnSeeded() {
+        context.ldpDataStore.edit { it[Keys.OFFICIAL_LDP_VPN_SEEDED] = true }
     }
 }

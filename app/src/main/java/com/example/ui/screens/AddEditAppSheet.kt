@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -186,20 +188,72 @@ fun AddEditAppScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             AmbientMeshBackground()
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .testTag("add_edit_app_screen"),
-                contentPadding = PaddingValues(
-                    top = 84.dp,
-                    bottom = 44.dp,
-                    start = 16.dp,
-                    end = 16.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Opaque-frosted Liquid Glass Header with statusBarsPadding so fields never overlap
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    tokens.canvasTop.copy(alpha = 0.94f),
+                                    tokens.canvasMid.copy(alpha = 0.88f)
+                                )
+                            )
+                        )
+                        .statusBarsPadding()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LiquidGlassSurface(
+                            modifier = Modifier.size(48.dp),
+                            shape = CircleShape,
+                            strongFrost = true,
+                            frostBoost = 0.55f
+                        ) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("form_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.cd_back),
+                                    tint = tokens.inkPrimary
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (editingApp != null) "Chỉnh sửa ứng dụng" else "Thêm ứng dụng mới",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = tokens.inkPrimary
+                        )
+                    }
+                    HorizontalDivider(color = tokens.dividerColor)
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clipToBounds()
+                        .imePadding()
+                        .navigationBarsPadding()
+                        .testTag("add_edit_app_screen"),
+                    contentPadding = PaddingValues(
+                        top = 14.dp,
+                        bottom = 36.dp,
+                        start = 16.dp,
+                        end = 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                 // Live Icon Preview & Color Accent Picker
                 item {
                     LiquidGlassCard(shape = RoundedCornerShape(26.dp)) {
@@ -637,41 +691,7 @@ fun AddEditAppScreen(
                         testTag = "form_save_app_button"
                     )
                 }
-            }
-
-            // Floating Glass Header Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LiquidGlassSurface(
-                    modifier = Modifier.size(48.dp),
-                    shape = CircleShape,
-                    strongFrost = true,
-                    frostBoost = 0.45f
-                ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("form_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back),
-                            tint = tokens.inkPrimary
-                        )
-                    }
                 }
-                Text(
-                    text = if (editingApp != null) "Chỉnh sửa ứng dụng" else "Thêm ứng dụng mới",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tokens.inkPrimary
-                )
             }
         }
     }

@@ -255,13 +255,15 @@ fun AppDetailScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
-                                SmallGlassActionPill(
-                                    label = "Cập nhật bản mới",
-                                    icon = Icons.Rounded.SystemUpdateAlt,
-                                    tint = tokens.accentTeal,
-                                    onClick = { onUpdateVersionClick(currentApp) },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                if (uiState.isAdminUnlocked) {
+                                    SmallGlassActionPill(
+                                        label = "Cập nhật bản mới",
+                                        icon = Icons.Rounded.SystemUpdateAlt,
+                                        tint = tokens.accentTeal,
+                                        onClick = { onUpdateVersionClick(currentApp) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
 
                             // Real Download Progress Bar
@@ -595,45 +597,47 @@ fun AppDetailScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiquidGlassSurface(
-                        modifier = Modifier.size(48.dp),
-                        shape = CircleShape,
-                        strongFrost = true,
-                        frostBoost = 0.45f
-                    ) {
-                        IconButton(
-                            onClick = { onEditClick(currentApp) },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("detail_edit_app")
+                if (uiState.isAdminUnlocked) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiquidGlassSurface(
+                            modifier = Modifier.size(48.dp),
+                            shape = CircleShape,
+                            strongFrost = true,
+                            frostBoost = 0.45f
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Chỉnh sửa ứng dụng",
-                                tint = tokens.accentTeal,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            IconButton(
+                                onClick = { onEditClick(currentApp) },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("detail_edit_app")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Chỉnh sửa ứng dụng",
+                                    tint = tokens.accentTeal,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
-                    }
-                    LiquidGlassSurface(
-                        modifier = Modifier.size(48.dp),
-                        shape = CircleShape,
-                        strongFrost = true,
-                        frostBoost = 0.45f
-                    ) {
-                        IconButton(
-                            onClick = { onDeleteAppRequest(currentApp) },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("detail_delete_app")
+                        LiquidGlassSurface(
+                            modifier = Modifier.size(48.dp),
+                            shape = CircleShape,
+                            strongFrost = true,
+                            frostBoost = 0.45f
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Xóa ứng dụng khỏi kho",
-                                tint = CoralDanger,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            IconButton(
+                                onClick = { onDeleteAppRequest(currentApp) },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("detail_delete_app")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Xóa ứng dụng khỏi kho",
+                                    tint = CoralDanger,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }

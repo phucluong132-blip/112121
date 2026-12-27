@@ -37,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import com.example.ui.components.FloatingTopGlassBar
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LocalGlassScrollSheen
 import com.example.ui.screens.AddEditAppScreen
+import com.example.ui.screens.AdminPinBottomSheet
 import com.example.ui.screens.AppDetailScreen
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.ConfirmActionBottomSheet
@@ -131,6 +133,18 @@ fun LdpStoreRoot(viewModel: StoreViewModel = viewModel()) {
         var uninstallTargetApp by remember { mutableStateOf<StoreApp?>(null) }
         var deleteAppTarget by remember { mutableStateOf<StoreApp?>(null) }
         var showClearHistoryConfirm by remember { mutableStateOf(false) }
+        var showAdminPinSheet by remember { mutableStateOf(false) }
+        val adminUnlocked = StoreConfig.ENABLE_ADMIN_MODE && uiState.isAdminUnlocked
+
+        LaunchedEffect(adminUnlocked) {
+            if (!adminUnlocked) {
+                showManageSheet = false
+                showAddEditScreen = false
+                editingApp = null
+                updateVersionTarget = null
+                deleteAppTarget = null
+            }
+        }
 
         val selectedApp = remember(selectedAppId, uiState.apps) {
             selectedAppId?.let { id -> uiState.apps.find { it.id == id } }
@@ -216,6 +230,7 @@ fun LdpStoreRoot(viewModel: StoreViewModel = viewModel()) {
                                 topPadding = safeInsetsPadding,
                                 onSelectType = viewModel::selectType,
                                 onSelectCategory = viewModel::selectCategory,
+                                onRefresh = viewModel::refreshStore,
                                 onAddFirstAppClick = openAddApp,
                                 onAppClick = { selectedAppId = it.id },
                                 onInstallClick = viewModel::startRealDownload,
@@ -246,23 +261,28 @@ fun LdpStoreRoot(viewModel: StoreViewModel = viewModel()) {
                                 onToggleAutoUpdate = viewModel::setAutoUpdate,
                                 onSaveRemoteFeedUrl = viewModel::setRemoteFeedUrl,
                                 onSyncRemoteNow = { url -> viewModel.syncRemoteFeed(urlOverride = url, manualTrigger = true) },
-                                onOpenManageApps = { showManageSheet = true },
+                                onOpenManageApps = { if (adminUnlocked) showManageSheet = true },
                                 onExportJsonClick = {
-                                    exportJsonLauncher.launch("ldp_store_apps.json")
+                                    if (adminUnlocked) exportJsonLauncher.launch("ldp_store_apps.json")
                                 },
                                 onImportJsonClick = {
-                                    importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    if (adminUnlocked) importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                 },
+                                onRequestAdminPin = {
+                                    if (StoreConfig.ENABLE_ADMIN_MODE) showAdminPinSheet = true
+                                },
+                                onLockAdmin = viewModel::lockAdmin,
                                 onRequestClearHistory = { showClearHistoryConfirm = true }
                             )
                         }
                     }
 
-                    // Floating Top Glass Bar with + Add App Button
+                    // Floating Top Glass Bar (+ button only visible in unlocked Admin mode)
                     FloatingTopGlassBar(
                         scrollFrostFraction = scrollFrostFraction,
+                        showAddButton = adminUnlocked,
                         onSearchClick = { searchVisible = true },
-                        onAddClick = openAddApp,
+                        onAddClick = { if (adminUnlocked) openAddApp() },
                         onLogoClick = {
                             scope.launch {
                                 pagerState.animateScrollToPage(0)
@@ -295,6 +315,7 @@ fun LdpStoreRoot(viewModel: StoreViewModel = viewModel()) {
                         visible = searchVisible,
                         uiState = uiState,
                         onDismiss = { searchVisible = false },
+                        onRefresh = viewModel::refreshStore,
                         onAddFirstAppClick = openAddApp,
                         onQueryChange = viewModel::updateSearchQuery,
                         onCommitQuery = viewModel::commitSearchHistory,
@@ -324,44 +345,56 @@ fun LdpStoreRoot(viewModel: StoreViewModel = viewModel()) {
                         onWriteReviewClick = { reviewTargetApp = it }
                     )
 
-                    // Add / Edit App Screen
-                    AddEditAppScreen(
-                        visible = showAddEditScreen,
-                        editingApp = editingApp,
-                        onCopyImage = viewModel::copyImageUri,
-                        onSave = viewModel::saveApp,
-                        onDismiss = { showAddEditScreen = false }
-                    )
+                    // Add / Edit App Screen (Admin only)
+                    if (adminUnlocked) {
+                        AddEditAppScreen(
+                            visible = showAddEditScreen,
+                            editingApp = editingApp,
+                            onCopyImage = viewModel::copyImageUri,
+                            onSave = viewModel::saveApp,
+                            onDismiss = { showAddEditScreen = false }
+                        )
 
-                    // Liquid Glass Bottom Sheets
-                    ManageAppsBottomSheet(
-                        visible = showManageSheet,
-                        apps = uiState.apps,
-                        onAddClick = openAddApp,
-                        onEditClick = { app ->
-                            showManageSheet = false
-                            openEditApp(app)
-                        },
-                        onUpdateVersionClick = { app ->
-                            showManageSheet = false
-                            updateVersionTarget = app
-                        },
-                        onDeleteRequest = { app ->
-                            deleteAppTarget = app
-                        },
-                        onDismiss = { showManageSheet = false }
-                    )
+                        // Liquid Glass Bottom Sheets
+                        ManageAppsBottomSheet(
+                            visible = showManageSheet,
+                            apps = uiState.apps,
+                            onAddClick = openAddApp,
+                            onEditClick = { app ->
+                                showManageSheet = false
+                                openEditApp(app)
+                            },
+                            onUpdateVersionClick = { app ->
+                                showManageSheet = false
+                                updateVersionTarget = app
+                            },
+                            onDeleteRequest = { app ->
+                                deleteAppTarget = app
+                            },
+                            onDismiss = { showManageSheet = false }
+                        )
 
-                    UpdateVersionBottomSheet(
-                        visible = updateVersionTarget != null,
-                        app = updateVersionTarget,
-                        onConfirm = { newVer, newCode, newSize, newUrl, newWhatsNew ->
-                            updateVersionTarget?.let { target ->
-                                viewModel.updateAppVersion(target, newVer, newCode, newSize, newUrl, newWhatsNew)
-                            }
-                        },
-                        onDismiss = { updateVersionTarget = null }
-                    )
+                        UpdateVersionBottomSheet(
+                            visible = updateVersionTarget != null,
+                            app = updateVersionTarget,
+                            onConfirm = { newVer, newCode, newSize, newUrl, newWhatsNew ->
+                                updateVersionTarget?.let { target ->
+                                    viewModel.updateAppVersion(target, newVer, newCode, newSize, newUrl, newWhatsNew)
+                                }
+                            },
+                            onDismiss = { updateVersionTarget = null }
+                        )
+                    }
+
+                    if (StoreConfig.ENABLE_ADMIN_MODE) {
+                        AdminPinBottomSheet(
+                            visible = showAdminPinSheet,
+                            failedAttempts = uiState.adminFailedAttempts,
+                            lockoutRemainingSec = uiState.adminLockoutRemainingSec,
+                            onVerifyPin = viewModel::unlockAdminWithPin,
+                            onDismiss = { showAdminPinSheet = false }
+                        )
+                    }
 
                     FilterSortBottomSheet(
                         visible = showFilterSheet,

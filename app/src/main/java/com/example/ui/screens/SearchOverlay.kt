@@ -76,6 +76,7 @@ fun SearchOverlay(
     visible: Boolean,
     uiState: StoreUiState,
     onDismiss: () -> Unit,
+    onRefresh: () -> Unit,
     onAddFirstAppClick: () -> Unit,
     onQueryChange: (String) -> Unit,
     onCommitQuery: (String) -> Unit,
@@ -304,26 +305,36 @@ fun SearchOverlay(
                     val results = uiState.searchResults
                     if (results.isEmpty()) {
                         item {
+                            val isStoreEmpty = uiState.apps.isEmpty()
                             LiquidGlassEmptyState(
                                 icon = Icons.Rounded.SearchOff,
-                                title = if (uiState.apps.isEmpty()) {
+                                title = if (isStoreEmpty) {
                                     "Chưa có ứng dụng để tìm"
                                 } else {
                                     stringResource(R.string.search_no_results)
                                 },
-                                subtitle = if (uiState.apps.isEmpty()) {
-                                    "Hãy thêm ứng dụng đầu tiên vào kho LDP STORE để bắt đầu tìm kiếm."
-                                } else {
-                                    stringResource(R.string.search_no_results_hint)
+                                subtitle = when {
+                                    isStoreEmpty && !uiState.isAdminUnlocked ->
+                                        "Kho ứng dụng đang được cập nhật. Nhấn Làm mới để tải danh sách mới nhất."
+                                    isStoreEmpty ->
+                                        "Hãy thêm ứng dụng đầu tiên vào kho LDP STORE để bắt đầu tìm kiếm."
+                                    else ->
+                                        stringResource(R.string.search_no_results_hint)
                                 },
-                                actionLabel = if (uiState.apps.isEmpty()) "Thêm ứng dụng đầu tiên" else null,
-                                onActionClick = if (uiState.apps.isEmpty()) {
+                                actionLabel = if (isStoreEmpty) {
+                                    if (uiState.isAdminUnlocked) "Thêm ứng dụng đầu tiên" else "Làm mới"
+                                } else null,
+                                onActionClick = if (isStoreEmpty) {
                                     {
-                                        onDismiss()
-                                        onAddFirstAppClick()
+                                        if (uiState.isAdminUnlocked) {
+                                            onDismiss()
+                                            onAddFirstAppClick()
+                                        } else {
+                                            onRefresh()
+                                        }
                                     }
                                 } else null,
-                                actionTestTag = "search_add_first_app"
+                                actionTestTag = if (uiState.isAdminUnlocked) "search_add_first_app" else "search_refresh_empty"
                             )
                         }
                     } else {

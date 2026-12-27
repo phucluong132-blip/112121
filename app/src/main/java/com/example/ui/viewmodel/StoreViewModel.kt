@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.StoreConfig
 import com.example.data.local.InstalledAppEntity
 import com.example.data.local.LdpDatabase
 import com.example.data.local.PreferencesManager
@@ -59,6 +60,10 @@ data class StoreUiState(
     val selectedLibraryTab: LibraryTab = LibraryTab.DOWNLOADING,
     val syncStatus: RemoteSyncStatus = RemoteSyncStatus.Idle,
     val isRefreshing: Boolean = false,
+    val isAdminUnlocked: Boolean = false,
+    val adminFailedAttempts: Int = 0,
+    val adminLockoutRemainingSec: Int = 0,
+    val officialFeedConfigured: Boolean = StoreConfig.isValidConfiguredFeedUrl(StoreConfig.DEFAULT_STORE_FEED_URL),
     val toastMessage: String? = null
 ) {
     val featuredBanners: List<StoreApp>
@@ -123,6 +128,9 @@ private data class TransientControls(
     val selectedLibraryTab: LibraryTab = LibraryTab.DOWNLOADING,
     val syncStatus: RemoteSyncStatus = RemoteSyncStatus.Idle,
     val isRefreshing: Boolean = false,
+    val isAdminUnlocked: Boolean = false,
+    val adminFailedAttempts: Int = 0,
+    val adminLockoutRemainingSec: Int = 0,
     val toastMessage: String? = null
 )
 
@@ -137,6 +145,8 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     private val controls = MutableStateFlow(TransientControls())
     private var toastJob: Job? = null
     private var syncJob: Job? = null
+    private var lockoutJob: Job? = null
+    private var adminLockoutUntilMillis: Long = 0L
 
     val uiState: StateFlow<StoreUiState>
 
@@ -153,11 +163,11 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Auto-sync from saved remote JSON URL on startup
+        // Auto-sync from official GitHub feed URL on startup (never crash if unconfigured)
         viewModelScope.launch {
-            val savedUrl = repository.preferencesFlow.first().remoteFeedUrl
-            if (savedUrl.isNotBlank()) {
-                syncRemoteFeed(urlOverride = savedUrl, manualTrigger = false)
+            val startupUrl = StoreConfig.DEFAULT_STORE_FEED_URL.trim()
+            if (StoreConfig.isValidConfiguredFeedUrl(startupUrl)) {
+                syncRemoteFeed(urlOverride = startupUrl, manualTrigger = false)
             }
         }
 
@@ -250,6 +260,10 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
                 selectedLibraryTab = ctrl.selectedLibraryTab,
                 syncStatus = ctrl.syncStatus,
                 isRefreshing = ctrl.isRefreshing,
+                isAdminUnlocked = StoreConfig.ENABLE_ADMIN_MODE && ctrl.isAdminUnlocked,
+                adminFailedAttempts = ctrl.adminFailedAttempts,
+                adminLockoutRemainingSec = ctrl.adminLockoutRemainingSec,
+                officialFeedConfigured = StoreConfig.isValidConfiguredFeedUrl(StoreConfig.DEFAULT_STORE_FEED_URL),
                 toastMessage = ctrl.toastMessage
             )
         }.stateIn(
@@ -259,24 +273,105 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    private val isAdminActive: Boolean
+        get() = StoreConfig.ENABLE_ADMIN_MODE && controls.value.isAdminUnlocked
+
+    fun unlockAdminWithPin(candidatePin: String): Boolean {
+        if (!StoreConfig.ENABLE_ADMIN_MODE) return false
+
+        val now = System.currentTimeMillis()
+        if (adminLockoutUntilMillis > now) {
+            return false
+        }
+
+        return if (StoreConfig.verifyAdminPin(candidatePin)) {
+            lockoutJob?.cancel()
+            adminLockoutUntilMillis = 0L
+            controls.update {
+                it.copy(
+                    isAdminUnlocked = true,
+                    adminFailedAttempts = 0,
+                    adminLockoutRemainingSec = 0
+                )
+            }
+            showToast("Đã mở khóa chế độ Quản trị viên")
+            true
+        } else {
+            val nextFailures = controls.value.adminFailedAttempts + 1
+            if (nextFailures >= StoreConfig.ADMIN_MAX_FAILED_ATTEMPTS) {
+                adminLockoutUntilMillis = now + (StoreConfig.ADMIN_LOCKOUT_SECONDS * 1000L)
+                controls.update {
+                    it.copy(
+                        adminFailedAttempts = nextFailures,
+                        adminLockoutRemainingSec = StoreConfig.ADMIN_LOCKOUT_SECONDS
+                    )
+                }
+                startAdminLockoutCountdown()
+            } else {
+                controls.update { it.copy(adminFailedAttempts = nextFailures) }
+            }
+            false
+        }
+    }
+
+    private fun startAdminLockoutCountdown() {
+        lockoutJob?.cancel()
+        lockoutJob = viewModelScope.launch {
+            while (isActive) {
+                val remainingMs = adminLockoutUntilMillis - System.currentTimeMillis()
+                if (remainingMs <= 0L) {
+                    adminLockoutUntilMillis = 0L
+                    controls.update {
+                        it.copy(
+                            adminFailedAttempts = 0,
+                            adminLockoutRemainingSec = 0
+                        )
+                    }
+                    break
+                }
+                val sec = ((remainingMs + 999L) / 1000L).toInt()
+                controls.update { it.copy(adminLockoutRemainingSec = sec) }
+                delay(500L)
+            }
+        }
+    }
+
+    fun lockAdmin() {
+        controls.update { it.copy(isAdminUnlocked = false) }
+        showToast("Đã khóa quyền Quản trị viên")
+    }
+
     fun setRemoteFeedUrl(url: String) {
+        if (!isAdminActive) return
         viewModelScope.launch {
             repository.setRemoteFeedUrl(url.trim())
+        }
+    }
+
+    private suspend fun resolveEffectiveFeedUrl(urlOverride: String?): String {
+        return if (isAdminActive) {
+            (urlOverride ?: repository.preferencesFlow.first().remoteFeedUrl
+                .ifBlank { StoreConfig.DEFAULT_STORE_FEED_URL }).trim()
+        } else {
+            StoreConfig.DEFAULT_STORE_FEED_URL.trim()
         }
     }
 
     fun syncRemoteFeed(urlOverride: String? = null, manualTrigger: Boolean = true) {
         if (syncJob?.isActive == true) return
         syncJob = viewModelScope.launch {
-            val targetUrl = (urlOverride ?: repository.preferencesFlow.first().remoteFeedUrl).trim()
-            if (urlOverride != null) {
+            val adminMode = isAdminActive
+            val targetUrl = resolveEffectiveFeedUrl(urlOverride)
+            if (adminMode && urlOverride != null) {
                 repository.setRemoteFeedUrl(targetUrl)
             }
-            if (targetUrl.isEmpty()) {
+            if (!StoreConfig.isValidConfiguredFeedUrl(targetUrl)) {
+                controls.update { it.copy(syncStatus = RemoteSyncStatus.Idle, isRefreshing = false) }
                 if (manualTrigger) {
-                    val msg = "Chưa nhập URL kho ứng dụng (JSON)"
-                    controls.update { it.copy(syncStatus = RemoteSyncStatus.Error(msg), isRefreshing = false) }
-                    showToast(msg)
+                    showToast(
+                        if (adminMode) "Chưa nhập URL kho ứng dụng (JSON) hợp lệ"
+                        else "Kho ứng dụng đang chờ chủ cửa hàng cập nhật nguồn dữ liệu"
+                    )
                 }
                 return@launch
             }
@@ -285,7 +380,8 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             val fetchResult = feedClient.fetchFeedJson(targetUrl)
             fetchResult.fold(
                 onSuccess = { json ->
-                    val mergeResult = repository.syncRemoteFeedJson(json)
+                    // In read-only user mode, prune stale apps so only the owner's official feed shows
+                    val mergeResult = repository.syncRemoteFeedJson(json, pruneMissing = !adminMode)
                     mergeResult.fold(
                         onSuccess = { summary ->
                             val latestApps = repository.appsFlow.first()
@@ -323,7 +419,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Pull-to-refresh handler for Discover & Library tabs:
-     * Re-scans real installed apps via PackageManager and syncs remote feed if configured.
+     * Re-scans real installed apps via PackageManager and syncs the official remote feed if configured.
      */
     fun refreshStore() {
         viewModelScope.launch {
@@ -331,13 +427,13 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             val currentApps = repository.appsFlow.first()
             deviceInstalledFlow.value = installedChecker.checkInstalledVersions(currentApps)
 
-            val savedUrl = repository.preferencesFlow.first().remoteFeedUrl.trim()
-            if (savedUrl.isNotEmpty()) {
-                syncRemoteFeed(urlOverride = savedUrl, manualTrigger = true)
+            val effectiveUrl = resolveEffectiveFeedUrl(null)
+            if (StoreConfig.isValidConfiguredFeedUrl(effectiveUrl)) {
+                syncRemoteFeed(urlOverride = effectiveUrl, manualTrigger = true)
             } else {
                 delay(350L)
                 controls.update { it.copy(isRefreshing = false) }
-                showToast("Đã kiểm tra lại phiên bản đã cài trên thiết bị")
+                showToast("Kho ứng dụng đang chờ chủ cửa hàng cập nhật nguồn dữ liệu")
             }
         }
     }
@@ -494,6 +590,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveApp(app: StoreApp, isEditing: Boolean) {
+        if (!isAdminActive) return
         viewModelScope.launch {
             repository.saveApp(app)
             showToast(if (isEditing) "Đã cập nhật ${app.name}" else "Đã thêm ${app.name} vào LDP STORE")
@@ -508,6 +605,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
         newDownloadUrl: String,
         newWhatsNew: String
     ) {
+        if (!isAdminActive) return
         viewModelScope.launch {
             repository.updateAppVersion(app.id, newVersion, newVersionCode, newSizeMb, newDownloadUrl, newWhatsNew)
             showToast("Đã phát hành $newVersion (code $newVersionCode) cho ${app.name}")
@@ -515,6 +613,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteApp(app: StoreApp) {
+        if (!isAdminActive) return
         cancelDownload(app.id)
         viewModelScope.launch {
             repository.deleteApp(app.id)
@@ -523,10 +622,12 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun copyImageUri(context: Context, uri: Uri): String? {
+        if (!isAdminActive) return null
         return repository.copyPickedImageToInternal(context, uri)
     }
 
     fun exportJsonToUri(context: Context, uri: Uri) {
+        if (!isAdminActive) return
         viewModelScope.launch {
             runCatching {
                 val json = repository.exportAppsToJson()
@@ -544,6 +645,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun importJsonFromUri(context: Context, uri: Uri) {
+        if (!isAdminActive) return
         viewModelScope.launch {
             val raw = withContext(Dispatchers.IO) {
                 runCatching {
